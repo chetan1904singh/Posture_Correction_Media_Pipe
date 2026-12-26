@@ -1,5 +1,5 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import { bodyTurn, toFrame } from "./geometry.js";
+import { PointSmoother, bodyTurn, toFrame } from "./geometry.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
 const model = (size) =>
@@ -11,9 +11,15 @@ const SAMPLE = 30;
 
 /** MediaPipe Pose. Uses the "full" model, and steps down to "lite" once if the device can't keep up. */
 export class PoseDetector {
+  steady = new PointSmoother();
+
   async load() {
     this.files ??= await FilesetResolver.forVisionTasks(WASM);
-    this.landmarker ??= await this.create("full");
+    if (!this.landmarker) {
+      this.landmarker = await this.create("full");
+      // The first picture takes seconds while the model starts up. Get that over with before anyone is moving.
+      this.landmarker.detectForVideo(Object.assign(document.createElement("canvas"), { width: 320, height: 240 }), performance.now());
+    }
     this.size ??= "full";
     this.frames = 0;
     this.spent = 0;
@@ -39,7 +45,7 @@ export class PoseDetector {
     const landmarks = result.landmarks?.[0];
     if (!landmarks) return { points: null, turn: null };
     return {
-      points: toFrame(landmarks, video.videoWidth / video.videoHeight),
+      points: this.steady.next(toFrame(landmarks, video.videoWidth / video.videoHeight), now),
       turn: bodyTurn(result.worldLandmarks?.[0]),
     };
   }

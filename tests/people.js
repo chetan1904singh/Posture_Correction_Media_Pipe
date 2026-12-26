@@ -24,22 +24,22 @@ export function landmarks(joints, { aspect = ASPECT, jitter = 0, hidden = [] } =
 }
 
 /** Side view, facing right. */
-export function sideBody({ knee = 175, lean = 2, elbow = 170, upperArm = 0, neck = 0 } = {}) {
+export function sideBody({ knee = 175, shin = (180 - knee) * 0.13, lean = 2, elbow = 170, upperArm = 0, neck = 0 } = {}) {
   const ankle = { x: 0.9, y: 0.92 };
-  const shin = (180 - knee) * 0.3;
   const kneeP = go(ankle, 0.22, 180 - shin);
   const hip = go(kneeP, 0.22, 180 + (180 - knee) - shin);
   const shoulder = go(hip, 0.27, 180 - lean);
   const elbowP = go(shoulder, 0.16, upperArm - lean);
   const wrist = go(elbowP, 0.14, upperArm - lean + (180 - elbow));
   const ear = go(shoulder, 0.12, 180 - lean - neck);
+  const [heel, toe] = [{ x: ankle.x - 0.03, y: 0.95 }, { x: ankle.x + 0.09, y: 0.96 }];
   const nose = { x: ear.x + 0.05, y: ear.y + 0.01 };
-  const one = { Shoulder: shoulder, Elbow: elbowP, Wrist: wrist, Hip: hip, Knee: kneeP, Ankle: ankle, Ear: ear, Eye: nose };
+  const one = { Shoulder: shoulder, Elbow: elbowP, Wrist: wrist, Hip: hip, Knee: kneeP, Ankle: ankle, Heel: heel, Toe: toe, Ear: ear, Eye: nose };
   return Object.fromEntries([["nose", nose], ...["left", "right"].flatMap((s) => Object.entries(one).map(([k, p]) => [s + k, p]))]);
 }
 
 /** Front view. The person's left is on the right of the picture. */
-export function frontBody({ left = 8, right = 8, elbowBend = 5, press = null, kneeLeft = 0, kneeRight = 0, tilt = 0, roll = 0 } = {}) {
+export function frontBody({ left = 8, right = 8, elbowBend = 5, press = null, kneeLeft = 0, kneeRight = 0, tilt = 0, roll = 0, squat = 0, kneesIn = 0, curl = null, at = 0, flare = 0 } = {}) {
   const c = { x: 0.9, y: 0.32 };
   const out = { nose: { x: c.x, y: c.y - 0.13 } };
   for (const [name, sign, lift, knee] of [["left", 1, left, kneeLeft], ["right", -1, right, kneeRight]]) {
@@ -58,6 +58,23 @@ export function frontBody({ left = 8, right = 8, elbowBend = 5, press = null, kn
       [`${name}Ear`]: head(sign * 0.045, 0), [`${name}Eye`]: head(sign * 0.02, -0.01),
     });
   }
+  if (squat) {
+    // The hips drop and the knees bend towards the camera; the feet stay where they are.
+    for (const [name, point] of Object.entries(out)) {
+      if (name.endsWith("Ankle")) continue;
+      if (name.endsWith("Knee")) point.x += (point.x > c.x ? 1 : -1) * (0.02 - 0.06 * kneesIn) * squat;
+      else point.y += 0.16 * squat;
+    }
+  }
+  if (curl) {
+    for (const [name, sign] of [["left", 1], ["right", -1]]) {
+      const angle = rad(curl[name]);
+      const elbow = go(out[`${name}Shoulder`], 0.15, sign * (4 + flare));
+      // The forearm swings up towards the camera, so it looks shorter and then points up.
+      Object.assign(out, { [`${name}Elbow`]: elbow, [`${name}Wrist`]: { x: elbow.x, y: elbow.y + 0.13 * Math.cos(angle) } });
+    }
+  }
+  for (const point of Object.values(out)) point.x += at;
   const r = rad(roll);
   return Object.fromEntries(Object.entries(out).map(([k, p]) => {
     const [dx, dy] = [p.x - 0.9, p.y - 0.5];

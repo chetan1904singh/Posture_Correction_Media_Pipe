@@ -57,7 +57,12 @@ function speedOf({ phases }, reps) {
 
 function balanceOf(exercise, reps) {
   if (exercise.id === "squat") {
-    return { gap: 0, text: "A side view can't compare your left and right leg." };
+    return {
+      gap: 0,
+      text: exercise.view === "side"
+        ? "A side view can't compare your left and right leg."
+        : "Both legs move together in a squat, so watch for knees falling inwards or leaning to one side.",
+    };
   }
   const values = { left: [], right: [] };
   for (const rep of reps) {
@@ -114,7 +119,7 @@ function priorityOf({ reps, mistakes, speed, balance, tired }) {
     const [{ title, tip, count }] = mistakes;
     return { title, tip, why: `Seen in ${count} of ${plural(reps.length, "rep")}.` };
   }
-  if (speed.rushed >= reps.length / 3) return { title: "Slow down", tip: speed.text, why: "" };
+  if (speed.rushed >= Math.max(2, reps.length / 3)) return { title: "Slow down", tip: speed.text, why: "" };
   if (balance.gap) return { title: `${cap(balance.weaker)} ${balance.part} needs a little more work`, tip: balance.text, why: "" };
   if (tired.found) return { title: "Your form faded", tip: tired.text, why: "" };
   return { title: "Ready for a bit more", tip: "Every rep was good. Try 1 or 2 more reps per set next time.", why: "" };

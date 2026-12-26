@@ -93,12 +93,14 @@ function targets() {
 
 /* ---------- choosing what to do ---------- */
 
+const figureId = ({ id, view, viewNames }) => (viewNames.length > 1 && view === "front" ? `${id}Front` : id);
+
 function buildPicker() {
-  $("exercisePicker").innerHTML = EXERCISES.map(({ id, name, short, view }) => `
+  $("exercisePicker").innerHTML = EXERCISES.map(({ id, name, short, viewNames }) => `
     <button type="button" class="pick" data-exercise="${id}" aria-pressed="false">
       <span class="pick-figure"></span>
       <span class="pick-text"><strong>${name}</strong><small>${short}</small></span>
-      <span class="pick-view">${view === "side" ? "Side view" : "Front view"}</span>
+      <span class="pick-view">${viewNames.length > 1 ? "Side or front" : "Front view"}</span>
     </button>`).join("");
   document.querySelectorAll("[data-exercise]").forEach((button) => {
     button.addEventListener("click", () => chooseExercise(button.dataset.exercise));
@@ -117,6 +119,14 @@ function chooseExercise(id) {
     cardFigures.set(button, mountFigure(button.querySelector(".pick-figure"), button.dataset.exercise, { loop: active }));
   });
   showSetUp();
+}
+
+function chooseView(view) {
+  if (session || countdown || view === exercise.view) return;
+  exercise = exerciseById(exercise.id, view);
+  reps = new RepTracker(exercise);
+  showSetUp();
+  document.querySelector(`[data-view="${view}"]`)?.focus({ preventScroll: true });
 }
 
 function chooseMode(next, { animated = true } = {}) {
@@ -144,8 +154,14 @@ function showSetUp() {
   $("introCamera").textContent = `Camera: ${camera.angle}, ${camera.height.toLowerCase()}, ${camera.distance}`;
   $("report").hidden = true;
   stopIntroFigure();
-  stopIntroFigure = mountFigure($("introFigure"), isExercise ? exercise.id : "neckSide");
+  stopIntroFigure = mountFigure($("introFigure"), isExercise ? figureId(exercise) : "neckSide");
 
+  const views = isExercise && exercise.viewNames.length > 1 ? `
+    <div class="views" role="group" aria-label="Camera view">${exercise.viewNames.map((name) => `
+      <button type="button" data-view="${name}" aria-pressed="${name === exercise.view}">${name === "side" ? "Side view" : "Front view"}</button>`).join("")}
+    </div>` : "";
+  $("viewPicker").innerHTML = views;
+  $("viewPicker").hidden = !views;
   $("cameraGuide").innerHTML = `
     <div class="card-head"><h2>Where to put the camera</h2></div>
     <div class="guide-body"><div class="guide-drawings">${cameraDrawing({ view: isExercise ? exercise.view : "side", height: camera.height })}</div>
@@ -155,6 +171,8 @@ function showSetUp() {
       <div><dt>Distance</dt><dd>${camera.distance}</dd></div>
       <div><dt>Phone tilt</dt><dd>${camera.tilt}</dd></div>
       <div><dt>In the picture</dt><dd>${camera.fit}</dd></div>
+      ${isExercise ? `<div class="wide"><dt>Checks</dt><dd>${exercise.checks}</dd></div>
+      <div class="wide"><dt>Can't see</dt><dd>${exercise.misses}</dd></div>` : ""}
     </dl></div>`;
   revealAll([...document.querySelectorAll("#cameraGuide figure, #cameraGuide dl > div")]);
   buildLive();
@@ -376,7 +394,7 @@ function stopCamera() {
   if (session) {
     refresh();
     stopIntroFigure();
-    stopIntroFigure = mountFigure($("introFigure"), mode === "exercise" ? exercise.id : "neckSide");
+    stopIntroFigure = mountFigure($("introFigure"), mode === "exercise" ? figureId(exercise) : "neckSide");
   } else {
     showSetUp();
   }
@@ -479,7 +497,7 @@ function finish() {
 
 function showAnalysis(done) {
   const result = analyse(done, done.savedMs);
-  const earlier = pastWorkouts(done.exercise.id);
+  const earlier = pastWorkouts(done.exercise.historyId);
   const saved = result.reps.length > 0 && saveWorkout(result);
   lastAnalysis = [result, earlier, saved];
   openAnalysis(...lastAnalysis);
@@ -561,7 +579,7 @@ function refresh() {
   $("reopenButton").hidden = busy || !isExercise || !lastAnalysis;
   $("calibrateButton").disabled = !stream || busy || Boolean(calibrating);
   $("calibrateButton").textContent = calibrating ? "Hold still…" : "Calibrate";
-  [...inputs, ...checks, ...modeButtons, ...document.querySelectorAll("[data-exercise], [data-minutes]")]
+  [...inputs, ...checks, ...modeButtons, ...document.querySelectorAll("[data-exercise], [data-minutes], [data-view]")]
     .forEach((control) => { control.disabled = busy || Boolean(calibrating); });
   document.querySelectorAll("[data-minutes]").forEach((button) => {
     button.setAttribute("aria-pressed", String(targets()?.durationMs === button.dataset.minutes * 60000));
@@ -589,6 +607,10 @@ function refresh() {
   refreshClock();
 }
 
+$("viewPicker").addEventListener("click", ({ target }) => {
+  const button = target.closest("[data-view]");
+  if (button) chooseView(button.dataset.view);
+});
 $("cameraButton").addEventListener("click", startCamera);
 $("stopButton").addEventListener("click", stopCamera);
 $("switchButton").addEventListener("click", flipCamera);

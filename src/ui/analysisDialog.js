@@ -9,12 +9,14 @@ const body = document.getElementById("analysisBody");
 const degrees = (value) => `${Math.round(value)}°`;
 const day = (at) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
+const lower = (text) => text[0].toLowerCase() + text.slice(1);
+
 export const analysisOpen = () => dialog.open;
 
 /** `earlier` is the history from before this workout was saved. `saved` is false when the browser wouldn't store it. */
 export function openAnalysis(result, earlier, saved) {
   const { exercise, reps, good, score, elapsedMs, setsDone, targetSets } = result;
-  document.getElementById("analysisTitle").textContent = `${exercise.name}: your analysis`;
+  document.getElementById("analysisTitle").textContent = `${exercise.name}${exercise.viewNames.length > 1 ? `, ${exercise.view} view` : ""}: your analysis`;
   body.innerHTML = reps.length ? `
     <div class="report-top">
       <p class="score"><strong>${score}%</strong><span>of reps with good form</span></p>
@@ -26,6 +28,7 @@ export function openAnalysis(result, earlier, saved) {
     </div>
     ${priority(result)}
     ${corrections(result)}
+    <p class="note">This view checks: ${lower(result.exercise.checks)}. It can't see: ${lower(result.exercise.misses)}</p>
     ${chart(result)}
     ${insights(result)}
     <section id="historyBlock">${history(result, earlier, saved)}</section>
@@ -41,7 +44,7 @@ export function openAnalysis(result, earlier, saved) {
   move([...body.querySelectorAll(".bar i")], { scaleY: [0, 1] }, { duration: 0.5, ease: "easeOut", delay: 0.15 });
   wireChart(result);
   body.querySelector("[data-clear]")?.addEventListener("click", () => {
-    clearWorkouts(exercise.id);
+    clearWorkouts(exercise.historyId);
     document.getElementById("historyBlock").innerHTML = `<h3>Your progress</h3><p class="note">History cleared for this exercise.</p>`;
   });
 }

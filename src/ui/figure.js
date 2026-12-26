@@ -25,6 +25,18 @@ const FIGURES = {
     bones: SIDE_BONES, from: SIDE, to: { ...SIDE, elbowA: [49, 41], handA: [58, 29] },
     working: ["elbowA-handA", "neck-elbowA"], weights: ["handA"],
   },
+  squatFront: {
+    bones: FRONT_BONES, from: FRONT,
+    to: {
+      ...FRONT, head: [50, 34], neck: [50, 46], shA: [40, 48], shB: [60, 48], hip: [50, 71], hipA: [44, 71], hipB: [56, 71],
+      elbowA: [35, 55], elbowB: [65, 55], handA: [41, 50], handB: [59, 50], kneeA: [35, 74], kneeB: [65, 74], footA: [38, 93], footB: [62, 93],
+    },
+    working: ["hipA-kneeA", "kneeA-footA", "hipB-kneeB", "kneeB-footB"],
+  },
+  bicepCurlFront: {
+    bones: FRONT_BONES, from: FRONT, to: { ...FRONT, handA: [35, 28], handB: [65, 28] },
+    working: ["elbowA-handA", "elbowB-handB"], weights: ["handA", "handB"],
+  },
   lateralRaise: {
     bones: FRONT_BONES, from: FRONT, to: { ...FRONT, elbowA: [25, 27], elbowB: [75, 27], handA: [11, 28], handB: [89, 28] },
     working: ["shA-elbowA", "elbowA-handA", "shB-elbowB", "elbowB-handB"], weights: ["handA", "handB"],

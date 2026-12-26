@@ -57,7 +57,7 @@ button:disabled { cursor: not-allowed; }
 /* layout: on phones both columns dissolve, so the order below decides what comes first */
 .layout { display: flex; flex-direction: column; gap: 14px; }
 .col { display: contents; }
-.picker, #posturePicker { order: 1; }
+.picker, .view-picker, #posturePicker { order: 1; }
 .stage { order: 2; }
 .report { order: 4; }
 .session { order: 4; }
@@ -87,6 +87,11 @@ button:disabled { cursor: not-allowed; }
 .figure line.working { stroke: var(--blue); }
 .figure .head.working { fill: var(--blue); }
 .figure .weight { fill: var(--ink); }
+
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #d9def7; }
+.views button { min-height: 44px; border-radius: 11px; background: none; color: var(--ink); font-weight: 600; transition: background 0.2s, color 0.2s; }
+.views button[aria-pressed="true"] { background: var(--card); color: var(--blue-deep); box-shadow: 0 1px 4px rgb(22 25 61 / 0.14); }
+.views button:disabled:not([aria-pressed="true"]) { opacity: 0.5; }
 
 /* camera */
 .stage { position: relative; overflow: hidden; width: 100%; border-radius: 24px; background: var(--stage); color: #fff; box-shadow: 0 0 0 0 transparent; transition: box-shadow 0.25s; scroll-margin: 12px; }

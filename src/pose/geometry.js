@@ -7,6 +7,7 @@ export const L = {
   nose: 0, leftEye: 2, rightEye: 5, leftEar: 7, rightEar: 8,
   leftShoulder: 11, rightShoulder: 12, leftElbow: 13, rightElbow: 14, leftWrist: 15, rightWrist: 16,
   leftHip: 23, rightHip: 24, leftKnee: 25, rightKnee: 26, leftAnkle: 27, rightAnkle: 28,
+  leftHeel: 29, rightHeel: 30, leftToe: 31, rightToe: 32,
 };
 
 const DEG = 180 / Math.PI;
@@ -24,6 +25,7 @@ function seenScore(p) {
 }
 
 export const seen = (...points) => points.every((p) => p && p.visibility >= 0.5);
+export const degrees = (radians) => radians * DEG;
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const middle = (a, b) => ({
   x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, visibility: Math.min(a.visibility, b.visibility),
@@ -56,6 +58,37 @@ export function bodyTurn(world) {
   return Math.atan2(Math.abs(a.z - b.z), Math.abs(a.x - b.x)) * DEG;
 }
 
+/** Undoes the squashing you get when someone isn't quite side-on, so their angles read as if they were. */
+export function squareUp(points, turn) {
+  const stretch = 1 / Math.sin(clamp(turn, 50, 90) / DEG);
+  return points.map((p) => ({ ...p, x: p.x * stretch }));
+}
+
+/**
+ * Seen from the front, how far a thigh or forearm has swung up towards the camera: 0 = hanging, 90 = level, 180 = up.
+ *
+ * A limb coming towards the camera looks shorter, but it's also closer, so it looks bigger and further from the middle
+ * of the picture. This finds the angle that explains both. `below` is whatever hangs straight down from the limb's end,
+ * such as the shin under a lifted knee. Assumes a level camera with an ordinary lens (about 53° from top to bottom).
+ */
+export function swingAngle(joint, end, length, below = 0) {
+  if (!length) return null;
+  const hanging = joint.y - 0.5 + length + below;
+  const seenAt = end.y - 0.5;
+  // Up to this angle, coming closer hides the lift completely.
+  const blind = Math.max(0, 2 * Math.atan(hanging));
+  let [low, high] = [blind, Math.PI];
+  for (let i = 0; i < 20; i += 1) {
+    const angle = (low + high) / 2;
+    const y = (joint.y - 0.5 + length * Math.cos(angle) + below) / (1 - length * Math.sin(angle));
+    if (y > seenAt) low = angle;
+    else high = angle;
+  }
+  const angle = (low + high) / 2;
+  const level = Math.PI / 2;
+  return (angle < level ? ((angle - blind) / (level - blind)) * level : angle) * DEG;
+}
+
 /**
  * One Euro filter: steady when you hold still, quick when you move, so numbers don't flicker and reps don't lag.
  * https://gery.casiez.net/1euro/
@@ -85,6 +118,43 @@ export class Smoother {
     this.value += weight(this.minCutoff + this.beta * Math.abs(this.speed)) * (value - this.value);
     this.at = now;
     return this.value;
+  }
+}
+
+const JUMP = 0.15;         // no joint really moves this far (in picture heights) between two frames
+const JUMP_FRAMES = 2;
+
+/** Steadies all the body points before anything is measured, and ignores a point that jumps away for a frame or two. */
+export class PointSmoother {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.tracks = [];
+    this.at = null;
+  }
+
+  next(points, now) {
+    if (!points) return null;
+    if (this.at != null && now - this.at > 500) this.reset();
+    const fade = this.at == null ? 1 : 1 - Math.exp(-(now - this.at) / 120);
+    this.at = now;
+    return points.map((p, i) => {
+      const track = (this.tracks[i] ??= {
+        x: new Smoother({ minCutoff: 1.6, beta: 12 }), y: new Smoother({ minCutoff: 1.6, beta: 12 }), last: p, visibility: p.visibility, jumps: 0,
+      });
+      const jumped = distance(p, track.last) > JUMP;
+      track.jumps = jumped ? track.jumps + 1 : 0;
+      if (jumped && track.jumps > JUMP_FRAMES) {
+        track.x.reset();
+        track.y.reset();
+      }
+      if (!jumped || track.jumps > JUMP_FRAMES) {
+        track.last = p;
+        track.jumps = 0;
+      }
+      track.visibility += fade * (p.visibility - track.visibility);
+      return { x: track.x.next(track.last.x, now), y: track.y.next(track.last.y, now), visibility: track.visibility };
+    });
   }
 }
 
@@ -130,6 +200,9 @@ export class ViewCheck {
     this.smoother.reset();
     this.ok = false;
   }
+
+  /** The steadied turn, in degrees. */
+  get turn() { return this.smoother.value ?? (this.view === "side" ? 90 : 0); }
 
   next(turn, now) {
     if (turn == null) return this.ok;

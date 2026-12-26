@@ -19,7 +19,7 @@ export const pastWorkouts = (id, storage = localStorage) => load(storage).filter
 /** False when the browser won't store it, for example in some private windows. */
 export function saveWorkout({ exercise, reps, good, score }, at = Date.now(), storage = localStorage) {
   try {
-    const list = [...load(storage), { id: exercise.id, at, reps: reps.length, good, score }];
+    const list = [...load(storage), { id: exercise.historyId, at, reps: reps.length, good, score }];
     storage.setItem(KEY, JSON.stringify(list.slice(-KEEP)));
     return true;
   } catch {
